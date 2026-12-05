@@ -504,7 +504,12 @@ function App() {
     });
   });
   const escapeTour = (event) => {
-    if (event.key === "Escape" && step() >= 0) closeTour();
+    if (event.key !== "Escape") return;
+    if (step() >= 0) closeTour();
+    if (mobileNav()) {
+      setMobileNav(false);
+      document.querySelector(".mobile-menu")?.focus();
+    }
   };
   window.addEventListener("keydown", escapeTour);
   onCleanup(() => window.removeEventListener("keydown", escapeTour));
@@ -604,9 +609,17 @@ function App() {
 
   return (
     <>
-      <header class="site-header">
+      <header class={"site-header header-" + shopStyle().id}>
         <div class="wrap header-inner">
-          <a href="#/" class="logo" aria-label="Hamamatsu Motors, início">
+          <a
+            href="#/"
+            class="logo"
+            aria-label="Hamamatsu Motors, início"
+            onClick={() => {
+              setMobileNav(false);
+              if (route() === "/") window.scrollTo(0, 0);
+            }}
+          >
             <span class="logo-mark">
               <CarFront size={23} />
             </span>
@@ -616,13 +629,15 @@ function App() {
           </a>
           <button
             class="icon-button mobile-menu"
-            aria-label="Menu"
+            aria-label={mobileNav() ? "Fechar menu" : "Abrir menu"}
+            aria-controls="site-nav"
             aria-expanded={mobileNav()}
             onClick={() => setMobileNav(!mobileNav())}
           >
             {mobileNav() ? <X /> : <Menu />}
           </button>
           <nav
+            id="site-nav"
             classList={{ "menu-open": mobileNav() }}
             aria-label="Navegação principal"
           >
@@ -630,15 +645,39 @@ function App() {
               {([path, label]) => (
                 <a
                   href={"#" + path}
-                  classList={{ selected: route() === path }}
+                  classList={{
+                    "inventory-menu-link": path === "/estoque",
+                    selected:
+                      route() === path ||
+                      (path === "/estoque" && route().startsWith("/carro/")),
+                  }}
+                  onClick={() => setMobileNav(false)}
                   aria-current={route() === path ? "page" : undefined}
                 >
                   {label}
                 </a>
               )}
             </For>
+            <a
+              class="mobile-dealer-link"
+              href="#/painel"
+              onClick={() => setMobileNav(false)}
+            >
+              Painel do lojista <ArrowUpRight size={16} />
+            </a>
           </nav>
-          <a class="dealer-link" href="#/painel">
+          <a
+            class="mobile-inventory"
+            href="#/estoque"
+            onClick={() => setMobileNav(false)}
+          >
+            <CarFront size={16} /> Estoque
+          </a>
+          <a
+            class="dealer-link"
+            href="#/painel"
+            aria-current={route() === "/painel" ? "page" : undefined}
+          >
             <span>Painel do lojista</span>
             <ArrowUpRight size={16} />
           </a>
@@ -877,7 +916,7 @@ function App() {
             <SoldStrip />
           </Match>
           <Match when={route() === "/estoque"}>
-            <Catalog cars={active()} />
+            <Catalog cars={active()} showFilters={step() === 1} />
           </Match>
           <Match when={route() === "/vendidos"}>
             <section class="section wrap">
@@ -1227,19 +1266,6 @@ function App() {
         }}
       >
         <Show when={step() < 0}>
-          <Show when={!data.tourSeen}>
-            <div class="tour-offer">
-              <button
-                class="icon-button"
-                aria-label="Fechar convite"
-                onClick={closeTour}
-              >
-                <X size={17} />
-              </button>
-              <b>Conhecer a demonstração</b>
-              <span>Explore o site e o painel em 2 minutos.</span>
-            </div>
-          </Show>
           <div class="demo-controls">
             <Show when={!route().startsWith("/painel")}>
               <label class="demo-style">
@@ -1250,7 +1276,6 @@ function App() {
                   onChange={(event) => {
                     setSpotlightId(null);
                     setData("shopStyle", event.currentTarget.value);
-                    if (route() !== "/") location.hash = "/";
                   }}
                 >
                   <For each={showroomStyles}>
@@ -1259,9 +1284,18 @@ function App() {
                 </select>
               </label>
             </Show>
-            <button class="btn tour-button" onClick={() => openTour(0)}>
+            <button
+              class="btn tour-button"
+              aria-label="Começar o tour"
+              onClick={() => openTour(0)}
+            >
               <Play size={15} fill="currentColor" />
-              Começar o tour
+              <span>
+                {data.tourSeen ? "Começar o tour" : "Tour da demonstração"}
+              </span>
+              <Show when={!data.tourSeen}>
+                <small>2 min</small>
+              </Show>
             </button>
           </div>
         </Show>
@@ -1326,6 +1360,9 @@ function Catalog(props) {
   const [maxKm, setKm] = createSignal("");
   const [minShaken, setShaken] = createSignal("");
   const [sort, setSort] = createSignal("asc");
+  const advancedCount = () =>
+    [maxPrice(), monthly(), maxKm(), minShaken()].filter(Boolean).length;
+  const hasFilters = () => Boolean(category()) || advancedCount() > 0;
   const reset = () => {
     setCategory("");
     setPrice("");
@@ -1358,7 +1395,8 @@ function Catalog(props) {
       <div class="panel filters" data-tour="filters">
         <div class="chips" aria-label="Filtros rápidos">
           <button
-            classList={{ chip: true, on: !category() && !monthly() }}
+            classList={{ chip: true, on: !hasFilters() }}
+            aria-pressed={!hasFilters()}
             onClick={reset}
           >
             Todos
@@ -1382,55 +1420,70 @@ function Catalog(props) {
             Até ¥10 mil/mês
           </button>
         </div>
-        <div class="filter-fields">
-          <label>
-            Preço total máximo (¥)
-            <input
-              type="number"
-              min="0"
-              placeholder="Qualquer valor"
-              value={maxPrice()}
-              onInput={(event) => setPrice(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            Parcela máxima (¥)
-            <input
-              type="number"
-              min="0"
-              placeholder="Qualquer valor"
-              value={monthly()}
-              onInput={(event) => setMonthly(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            Quilometragem máxima
-            <input
-              type="number"
-              min="0"
-              placeholder="Qualquer km"
-              value={maxKm()}
-              onInput={(event) => setKm(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            Shaken mínimo
-            <select
-              value={minShaken()}
-              onChange={(event) => setShaken(event.currentTarget.value)}
-            >
-              <option value="">Qualquer validade</option>
-              <option value="6">6 meses</option>
-              <option value="12">1 ano</option>
-              <option value="24">2 anos</option>
-            </select>
-          </label>
-        </div>
+        <details class="advanced-filters" open={props.showFilters || undefined}>
+          <summary>
+            <SlidersHorizontal size={18} />
+            <span>Filtros avançados</span>
+            <Show when={advancedCount()}>
+              <span class="filter-count">{advancedCount()} ativos</span>
+            </Show>
+            <ChevronDown class="filter-chevron" size={17} />
+          </summary>
+          <div class="filter-fields">
+            <label>
+              Preço total máximo (¥)
+              <input
+                type="number"
+                min="0"
+                placeholder="Qualquer valor"
+                value={maxPrice()}
+                onInput={(event) => setPrice(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              Parcela máxima (¥)
+              <input
+                type="number"
+                min="0"
+                placeholder="Qualquer valor"
+                value={monthly()}
+                onInput={(event) => setMonthly(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              Quilometragem máxima
+              <input
+                type="number"
+                min="0"
+                placeholder="Qualquer km"
+                value={maxKm()}
+                onInput={(event) => setKm(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              Shaken mínimo
+              <select
+                value={minShaken()}
+                onChange={(event) => setShaken(event.currentTarget.value)}
+              >
+                <option value="">Qualquer validade</option>
+                <option value="6">6 meses</option>
+                <option value="12">1 ano</option>
+                <option value="24">2 anos</option>
+              </select>
+            </label>
+          </div>
+        </details>
       </div>
       <div class="catalog-heading">
         <p aria-live="polite">
           {filtered().length} {filtered().length === 1 ? "veículo" : "veículos"}
         </p>
+        <Show when={hasFilters()}>
+          <button class="filter-reset" type="button" onClick={reset}>
+            Limpar filtros
+          </button>
+        </Show>
         <label>
           Ordenar por{" "}
           <select
