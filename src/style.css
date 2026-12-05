@@ -2384,3 +2384,61 @@ blockquote p {
     }
   }
 }
+
+.hero-spotlight {
+  min-width: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.hero-spotlight:empty {
+  display: none;
+}
+.spotlight-controls {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #e2ebf4;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+.spotlight-controls button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid #a8bdd35e;
+  border-radius: 50%;
+  background: #17283fbe;
+  color: inherit;
+}
+.spotlight-controls button:hover {
+  background: #395878;
+}
+.spotlight-controls span {
+  min-width: 5.65rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.style-editorial .spotlight-controls {
+  color: #294636;
+}
+.style-editorial .spotlight-controls button {
+  background: #f8faee;
+  border-color: #a1af9a;
+}
+.style-editorial .spotlight-controls button:hover {
+  background: #fff;
+}
+.style-cinema .hero-spotlight {
+  width: min(100%, 580px);
+  justify-self: center;
+  align-self: end;
+}
+.style-parallax .hero-photo {
+  aspect-ratio: 1280 / 613;
+}
+.style-parallax .hero-photo img {
+  width: 100%;
+  height: 100%;
+}

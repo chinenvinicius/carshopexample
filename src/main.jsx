@@ -359,6 +359,7 @@ function App() {
   const shopStyle = () =>
     showroomStyles.find((item) => item.id === data.shopStyle) ||
     showroomStyles[0];
+  const [spotlightId, setSpotlightId] = createSignal(null);
   const [route, setRoute] = createSignal(location.hash.slice(1) || "/");
   const [mobileNav, setMobileNav] = createSignal(false);
   const [step, setStep] = createSignal(-1);
@@ -381,24 +382,7 @@ function App() {
       delay: stagger(55),
       ease: "out(3)",
     });
-    const photo = document.querySelector(
-      shopStyle().id === "cinema" ? ".cinema-backdrop img" : ".hero-photo",
-    );
-    const turn =
-      photo &&
-      animate(photo, {
-        rotateY: [-22, 0],
-        rotateX: [7, 0],
-        z: [-85, 0],
-        opacity: [0.55, 1],
-        duration: 820,
-        delay: 70,
-        ease: "out(3)",
-      });
-    onCleanup(() => {
-      entrance.revert();
-      turn?.revert();
-    });
+    onCleanup(() => entrance.revert());
   });
 
   createEffect(() => {
@@ -530,8 +514,45 @@ function App() {
     ["/financiamento", "Financiamento"],
     ["/loja", "Nossa loja"],
   ];
-  const featured = () =>
-    active().find((car) => car.id === shopStyle().car) || active()[0];
+  const featured = () => {
+    const cars = active();
+    return (
+      cars.find((car) => car.id === spotlightId()) ||
+      cars.find((car) => car.id === shopStyle().car) ||
+      cars[0]
+    );
+  };
+  const featuredIndex = () =>
+    active().findIndex((car) => car.id === featured()?.id);
+  const browseFeatured = (direction) => {
+    const cars = active();
+    if (cars.length < 2) return;
+    setSpotlightId(
+      cars[(featuredIndex() + direction + cars.length) % cars.length].id,
+    );
+  };
+  createEffect(() => {
+    if (route() !== "/" || reducedMotion() || !featured()) return;
+    const selector =
+      shopStyle().id === "cinema" ? ".cinema-backdrop img" : ".hero-photo";
+    const frame = requestAnimationFrame(() => {
+      const photo = document.querySelector(selector);
+      if (!photo) return;
+      turn = animate(photo, {
+        rotateY: [-14, 0],
+        rotateX: [4, 0],
+        z: [-55, 0],
+        opacity: [0.7, 1],
+        duration: 560,
+        ease: "out(3)",
+      });
+    });
+    let turn;
+    onCleanup(() => {
+      cancelAnimationFrame(frame);
+      turn?.revert();
+    });
+  });
   const contactMessage =
     "Olá! Gostaria de saber mais sobre a Hamamatsu Motors.";
   const ShopDetails = () => (
@@ -701,46 +722,73 @@ function App() {
                     </a>
                   </div>
                 </div>
-                <Show when={featured()} keyed>
-                  {(car) => (
-                    <a
-                      class="hero-car"
-                      classList={{
-                        "hero-cutout":
-                          shopStyle().id === "showroom" &&
-                          car.photos[0] === "/carros/prius.webp",
-                      }}
-                      href={listing(car)}
-                    >
-                      <span class="hero-wordmark" aria-hidden="true">
-                        MOTORS
-                      </span>
-                      <div class="hero-photo">
-                        <CarImage
-                          src={
-                            shopStyle().id === "parallax" &&
-                            car.photos[0] === "/carros/prius.webp"
-                              ? "/carros/prius-parallax.webp"
-                              : car.photos[0]
-                          }
-                          alt={carName(car)}
-                          eager
-                        />
-                      </div>
-                      <div class="hero-price">
-                        <div>
-                          <span>
-                            {carName(car)} · {car.year}
-                          </span>
-                          <small>A partir de</small>
-                          <strong>{yen(payment(total(car)))}</strong>
-                          <span class="per-month">/mês</span>
+                <div class="hero-spotlight">
+                  <Show when={featured()} keyed>
+                    {(car) => (
+                      <a
+                        class="hero-car"
+                        classList={{
+                          "hero-cutout":
+                            shopStyle().id === "showroom" &&
+                            car.photos[0] === "/carros/prius.webp",
+                        }}
+                        href={listing(car)}
+                      >
+                        <span class="hero-wordmark" aria-hidden="true">
+                          MOTORS
+                        </span>
+                        <div class="hero-photo">
+                          <CarImage
+                            src={
+                              shopStyle().id === "parallax" &&
+                              car.photos[0] === "/carros/prius.webp"
+                                ? "/carros/prius-parallax.webp"
+                                : car.photos[0]
+                            }
+                            alt={carName(car)}
+                            eager
+                          />
                         </div>
-                        <ArrowUpRight size={23} />
-                      </div>
-                    </a>
-                  )}
-                </Show>
+                        <div class="hero-price">
+                          <div>
+                            <span>
+                              {carName(car)} · {car.year}
+                            </span>
+                            <small>A partir de</small>
+                            <strong>{yen(payment(total(car)))}</strong>
+                            <span class="per-month">/mês</span>
+                          </div>
+                          <ArrowUpRight size={23} />
+                        </div>
+                      </a>
+                    )}
+                  </Show>
+                  <Show when={active().length > 1}>
+                    <div
+                      class="spotlight-controls"
+                      role="group"
+                      aria-label="Navegar pelos carros em destaque"
+                    >
+                      <button
+                        type="button"
+                        aria-label="Carro anterior"
+                        onClick={() => browseFeatured(-1)}
+                      >
+                        <ChevronLeft size={20} />
+                      </button>
+                      <span aria-live="polite">
+                        {featuredIndex() + 1} de {active().length} carros
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Próximo carro"
+                        onClick={() => browseFeatured(1)}
+                      >
+                        <ChevronRight size={20} />
+                      </button>
+                    </div>
+                  </Show>
+                </div>
               </div>
             </div>
             <div class="trust">
@@ -1200,6 +1248,7 @@ function App() {
                   aria-label="Estilo da loja"
                   value={shopStyle().id}
                   onChange={(event) => {
+                    setSpotlightId(null);
                     setData("shopStyle", event.currentTarget.value);
                     if (route() !== "/") location.hash = "/";
                   }}

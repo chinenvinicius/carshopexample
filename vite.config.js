@@ -36,7 +36,16 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(caches.open(cacheName).then(async cache => {
-    const cached = await cache.match(event.request.mode === 'navigate' ? '/' : event.request);
+    if (event.request.mode === 'navigate') {
+      try {
+        const fresh = await fetch(event.request);
+        if (fresh.ok) return fresh;
+      } catch {
+        // Keep the installed storefront available when the browser is offline.
+      }
+      return (await cache.match('/')) || Response.error();
+    }
+    const cached = await cache.match(event.request);
     return cached || fetch(event.request);
   }));
 });
